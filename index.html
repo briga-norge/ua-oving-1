@@ -758,6 +758,113 @@
     font-style: italic;
   }
 
+
+
+  /* ============ FLOATING UKRAINIAN KEYBOARD ============ */
+  .floating-keyboard {
+    position: fixed;
+    right: 18px;
+    bottom: 18px;
+    z-index: 9999;
+    font-family: var(--body-font);
+  }
+
+  .keyboard-toggle {
+    background: var(--website-blue);
+    color: white;
+    border: none;
+    border-radius: 24px;
+    padding: 10px 16px;
+    font-size: 14px;
+    font-weight: 700;
+    cursor: pointer;
+    box-shadow: 0 4px 12px rgba(0,0,0,0.18);
+  }
+
+  .keyboard-toggle:hover {
+    background: var(--website-blue-dark);
+  }
+
+  .keyboard-panel {
+    display: none;
+    margin-top: 10px;
+    background: white;
+    border: 2px solid var(--website-blue);
+    border-radius: 14px;
+    padding: 12px;
+    max-width: 470px;
+    box-shadow: 0 8px 24px rgba(0,0,0,0.18);
+  }
+
+  .keyboard-panel.open {
+    display: block;
+  }
+
+  .keyboard-help {
+    font-size: 12px;
+    color: var(--muted);
+    margin-bottom: 8px;
+    line-height: 1.4;
+  }
+
+  .keyboard-row {
+    display: flex;
+    gap: 6px;
+    margin-bottom: 6px;
+    flex-wrap: wrap;
+  }
+
+  .keyboard-row:last-child {
+    margin-bottom: 0;
+  }
+
+  .keyboard-row button {
+    min-width: 34px;
+    min-height: 34px;
+    border: 1px solid var(--line);
+    background: var(--website-yellow-pale);
+    color: var(--ink);
+    border-radius: 8px;
+    font-size: 17px;
+    font-weight: 700;
+    cursor: pointer;
+  }
+
+  .keyboard-row button:hover {
+    background: var(--website-yellow);
+  }
+
+  .keyboard-row button.keyboard-wide {
+    min-width: 72px;
+    font-size: 14px;
+  }
+
+  @media print {
+    .floating-keyboard {
+      display: none !important;
+    }
+  }
+
+  @media (max-width: 640px) {
+    .floating-keyboard {
+      left: 10px;
+      right: 10px;
+      bottom: 10px;
+    }
+
+    .keyboard-panel {
+      max-width: 100%;
+      max-height: 45vh;
+      overflow-y: auto;
+    }
+
+    .keyboard-row button {
+      min-width: 32px;
+      min-height: 32px;
+      font-size: 16px;
+    }
+  }
+
   /* Print styles */
   @media print {
     body {
@@ -1456,6 +1563,15 @@
 
 </div>
 
+<!-- ============ FLOATING UKRAINIAN KEYBOARD ============ -->
+<div class="floating-keyboard" id="ukKeyboard">
+  <button class="keyboard-toggle" type="button" onclick="toggleKeyboard()">⌨ Українська клавіатура</button>
+  <div class="keyboard-panel" id="keyboardPanel">
+    <div class="keyboard-help">Klikk først i et skrivefelt. Velg deretter ukrainske bokstaver her.</div>
+    <div id="keyboardRows"></div>
+  </div>
+</div>
+
 <script>
   function toggleAnswer(id, btn) {
     const el = document.getElementById(id);
@@ -1471,6 +1587,8 @@
 
   // Save text inputs locally during the browser session.
   document.querySelectorAll('input[type="text"], textarea').forEach((el, i) => {
+    el.addEventListener('focus', () => setActiveTextField(el));
+    el.addEventListener('click', () => setActiveTextField(el));
     const key = 'hw1_' + (el.name || 'i' + i);
 
     try {
@@ -1500,6 +1618,125 @@
       });
     } catch(e) {}
   });
+
+
+  // Floating Ukrainian keyboard.
+  let activeTextField = null;
+  let keyboardUppercase = false;
+
+  const ukrainianKeyboardRows = [
+    ['а', 'б', 'в', 'г', 'ґ', 'д', 'е', 'є', 'ж', 'з'],
+    ['и', 'і', 'ї', 'й', 'к', 'л', 'м', 'н', 'о', 'п'],
+    ['р', 'с', 'т', 'у', 'ф', 'х', 'ц', 'ч', 'ш', 'щ'],
+    ['ь', 'ю', 'я']
+  ];
+
+  function renderKeyboard() {
+    const holder = document.getElementById('keyboardRows');
+    if (!holder) return;
+
+    holder.innerHTML = '';
+
+    ukrainianKeyboardRows.forEach((row) => {
+      const rowEl = document.createElement('div');
+      rowEl.className = 'keyboard-row';
+
+      row.forEach((letter) => {
+        const button = document.createElement('button');
+        button.type = 'button';
+        const char = keyboardUppercase ? letter.toUpperCase() : letter;
+        button.textContent = char;
+        button.addEventListener('click', () => insertChar(char));
+        rowEl.appendChild(button);
+      });
+
+      holder.appendChild(rowEl);
+    });
+
+    const controlRow = document.createElement('div');
+    controlRow.className = 'keyboard-row';
+
+    const shiftButton = document.createElement('button');
+    shiftButton.type = 'button';
+    shiftButton.className = 'keyboard-wide';
+    shiftButton.textContent = keyboardUppercase ? 'а/А' : 'А/а';
+    shiftButton.addEventListener('click', toggleKeyboardCase);
+    controlRow.appendChild(shiftButton);
+
+    const spaceButton = document.createElement('button');
+    spaceButton.type = 'button';
+    spaceButton.className = 'keyboard-wide';
+    spaceButton.textContent = 'пробіл';
+    spaceButton.addEventListener('click', () => insertChar(' '));
+    controlRow.appendChild(spaceButton);
+
+    ['.', ',', '?', '!', '’', '-'].forEach((symbol) => {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.textContent = symbol;
+      button.addEventListener('click', () => insertChar(symbol));
+      controlRow.appendChild(button);
+    });
+
+    const deleteButton = document.createElement('button');
+    deleteButton.type = 'button';
+    deleteButton.className = 'keyboard-wide';
+    deleteButton.textContent = '⌫';
+    deleteButton.addEventListener('click', deleteChar);
+    controlRow.appendChild(deleteButton);
+
+    holder.appendChild(controlRow);
+  }
+
+  function setActiveTextField(el) {
+    activeTextField = el;
+  }
+
+  function toggleKeyboard() {
+    const panel = document.getElementById('keyboardPanel');
+    if (!panel) return;
+    panel.classList.toggle('open');
+  }
+
+  function toggleKeyboardCase() {
+    keyboardUppercase = !keyboardUppercase;
+    renderKeyboard();
+  }
+
+  function insertChar(char) {
+    if (!activeTextField) return;
+
+    const start = activeTextField.selectionStart ?? activeTextField.value.length;
+    const end = activeTextField.selectionEnd ?? activeTextField.value.length;
+    const value = activeTextField.value;
+
+    activeTextField.value = value.slice(0, start) + char + value.slice(end);
+    activeTextField.focus();
+    activeTextField.selectionStart = activeTextField.selectionEnd = start + char.length;
+    activeTextField.dispatchEvent(new Event('input'));
+  }
+
+  function deleteChar() {
+    if (!activeTextField) return;
+
+    const start = activeTextField.selectionStart ?? activeTextField.value.length;
+    const end = activeTextField.selectionEnd ?? activeTextField.value.length;
+    const value = activeTextField.value;
+
+    if (start !== end) {
+      activeTextField.value = value.slice(0, start) + value.slice(end);
+      activeTextField.selectionStart = activeTextField.selectionEnd = start;
+    } else if (start > 0) {
+      activeTextField.value = value.slice(0, start - 1) + value.slice(end);
+      activeTextField.selectionStart = activeTextField.selectionEnd = start - 1;
+    }
+
+    activeTextField.focus();
+    activeTextField.dispatchEvent(new Event('input'));
+  }
+
+  renderKeyboard();
+
 </script>
 </body>
 </html>
